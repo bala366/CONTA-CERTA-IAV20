@@ -1,0 +1,12 @@
+'use strict';
+const A=require('node:assert/strict'),C=require('../app/src/main/assets/core'),D=require('../app/src/main/assets/dialog'),R=require('../app/src/main/assets/receivables'),IA=require('../app/src/main/assets/accounting'),P=require('../app/src/main/assets/parent');R.install();IA.install();P.install();
+let s=C.fresh('test18');const add=p=>{s=C.apply(s,p).state;};const day=C.date();
+A.equal(P.summary(s).balance,0);A.equal(P.summary(s).name,'CONTAS A RECEBER — CONTROLE DE FIADO');
+add({op:'account',name:'CAIXA GERAL',opening:100,type:'cash'});add({op:'account',name:'SICREDI CASARÃO',opening:100,type:'bank'});
+for(const name of ['A Receber','Contas a Receber','Controle de fiado']) A.throws(()=>C.apply(s,{op:'account',name,opening:0}),/automaticamente/);
+add({op:'recv_owner',module:'fiado',name:'JBS SA',opening:0});add({op:'recv_owner',module:'fiado',name:'OUTRO CLIENTE',opening:10000});
+add({op:'recv_event',module:'fiado',owner:1,type:'sale',amount:348600,day,description:'Venda'});A.equal(P.summary(s).balance,358600);A.equal(C.balance(s,1),100);A.equal(C.balance(s,2),100);
+let r=D.start(s,'Recebi 100 reais do fiado JBS SA por Pix no Sicredi Casarão');A.ok(r.ops,JSON.stringify(r));A.equal(r.ops[0].account,2);add(r.ops[0]);A.equal(P.summary(s).balance,348600);A.equal(R.balance(s,'fiado',1),338600);A.equal(C.balance(s,2),10100);A.equal(s.accounts.length,2);
+const e=s.entries.at(-1);add({op:'cancel_entry',id:e.id});A.equal(P.summary(s).balance,358600);A.equal(C.balance(s,2),100);add({op:'restore',id:e.id});A.equal(P.summary(s).balance,348600);A.equal(C.balance(s,2),10100);
+A.equal(C.snapshot(s,'test').receivables.parent.balance,348600);A.match(D.start(s,'Qual o saldo de contas a receber?').msg,/3\.486,00/);A.equal(D.start(s,'Extrato de contas a receber').report.format,'fiado');A.equal(R.report(s,{format:'fiado',owner:0,from:'1900-01-01',to:day}).lines.at(-1).value,348600);
+add({op:'reset_movements'});A.equal(P.summary(s).balance,10000);A.equal(C.balance(s,2),100);A.equal(s.accounts.length,2);console.log('V018: conta automática, aliases, venda, baixa, cancelamento, restauração, extrato, exportação, limpeza: OK');

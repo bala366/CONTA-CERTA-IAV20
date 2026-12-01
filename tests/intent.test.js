@@ -1,0 +1,18 @@
+'use strict';
+const A=require('node:assert/strict'),C=require('../app/src/main/assets/core'),D=require('../app/src/main/assets/dialog'),R=require('../app/src/main/assets/receivables'),IA=require('../app/src/main/assets/accounting');R.install();IA.install();let s=C.fresh('v014');const add=p=>{let r=C.apply(s,p);s=r.state;};
+for(let p of [{op:'account',name:'CAIXA GERAL',type:'cash',opening:100000},{op:'account',name:'SICREDI CASARÃO',type:'bank',opening:100000},{op:'account',name:'BANCO DO BRASIL',type:'bank',opening:100000},{op:'recv_owner',module:'fiado',name:'EMPRESA JBS',opening:100000}])add(p);
+function op(t,answers=[]){let before=JSON.stringify(s),r=D.start(s,t);for(let a of answers){A.ok(r.flow,t+' '+JSON.stringify(r));r=D.answer(s,r.flow,a);}A.ok(r.ops,t+' '+JSON.stringify(r));A.equal(JSON.stringify(s),before,'Prévia não pode gravar');return r.ops[0];}
+for(let t of ['Recebi 100 reais de uma venda à vista em dinheiro','Recebido 100 reais de venda à vista no Caixa Geral','Conta Certa, recebi cem reais de venda à vista no caixa','Recebimento de 100 reais de venda à vista no caixa']){let p=op(t);A.equal(p.kind,'Entrada');A.equal(p.amount,10000);A.equal(p.account,1);A.equal(p.category,'VENDA DE MERCADORIAS');A.match(C.preview(s,p),/D — CAIXA GERAL/);A.match(C.preview(s,p),/C — VENDA DE MERCADORIAS/);}
+let p=op('Recebi 100 reais de uma venda à vista',['em dinheiro']);A.equal(p.kind,'Entrada');add(p);A.equal(C.balance(s,1),110000);
+for(let t of ['Paguei 100 reais de gasolina no caixa','Efetuei o pagamento de cem reais de gasolina em dinheiro','Pagamento de 100 reais de gasolina no caixa']){let p=op(t);A.equal(p.kind,'Saída');A.equal(p.category,'GASOLINA');A.match(C.preview(s,p),/D — GASOLINA/);A.match(C.preview(s,p),/C — CAIXA GERAL/);}
+p=op('Paguei 100 reais de material de limpeza no caixa');A.equal(p.category,'MATERIAL DE LIMPEZA');add(p);A.equal(C.balance(s,1),100000);
+p=op('Recebi 100 reais de uma venda à vista para pagar gasolina em dinheiro');A.equal(p.kind,'Entrada');
+p=op('Recebi 100 reais de um fiado da empresa JBS em dinheiro');A.equal(p.type,'settle');A.equal(p.owner,1);A.equal(p.account,1);A.match(C.preview(s,p),/C — FIADO \/ EMPRESA JBS/);add(p);A.equal(C.balance(s,1),110000);A.equal(R.balance(s,'fiado',1),90000);
+p=op('Empresa JBS comprou 239,50 pedido 450');A.equal(p.amount,23950);A.equal(p.type,'sale');A.match(p.description,/450/);add(p);A.equal(R.balance(s,'fiado',1),113950);
+for(let [t,f,to] of [['Transferi 100 reais da conta caixa pro banco Sicredi Casarão',1,2],['Transferi 100 reais do Banco do Brasil para o caixa',3,1],['Transferi 100 reais do Banco do Brasil para Sicredi Casarão',3,2],['Depositei 100 reais do caixa no Banco do Brasil',1,3]]){p=op(t);A.equal(p.op,'transfer');A.equal(p.from,f);A.equal(p.to,to);let sum=s.accounts.reduce((n,a)=>n+C.balance(s,a.id),0);add(p);A.equal(s.accounts.reduce((n,a)=>n+C.balance(s,a.id),0),sum);}
+let r=D.start(s,'Recebi 100 reais da JBS');A.equal(r.flow.question,'purpose');r=D.answer(s,r.flow,'fiado');A.ok(r.flow);r=D.answer(s,r.flow,'dinheiro');A.equal(r.ops[0].type,'settle');
+r=D.start(s,'Paguei 100 reais de gasolina');A.equal(r.flow.question,'account');r=D.answer(s,r.flow,'Recebi 100 reais de venda à vista em dinheiro');A.equal(r.ops[0].kind,'Entrada');
+r=D.start(s,'Recebi 100 reais de venda em dinheiro e paguei 50 reais de gasolina');A.ok(!r.ops);
+r=D.start(s,'Paguei 100 reais de gasolina no cartão');A.equal(r.flow.question,'card_type');
+let report=D.start(s,'extrato geral de fiado');A.equal(report.report.format,'fiado');A.equal(R.report(s,report.report).lines.at(-1).value,113950);
+console.log('V014: direção prioritária, perguntas mínimas, partidas dobradas, fiado e transferências: OK');

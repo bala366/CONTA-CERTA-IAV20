@@ -1,0 +1,16 @@
+pluginManagement {
+    repositories {
+        google()
+        maven { url = uri(System.getenv('CC_MAVEN_CENTRAL') ?: 'https://repo.maven.apache.org/maven2/') }
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        maven { url = uri(System.getenv('CC_MAVEN_CENTRAL') ?: 'https://repo.maven.apache.org/maven2/') }
+    }
+}
+rootProject.name = 'ContaCertaIA'
+include ':app'
